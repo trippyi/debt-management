@@ -30,6 +30,7 @@ const state = {
   },
   summary: createDefaultSummary(),
   usageList: [],
+  tableUsageList: [],
   repaymentList: [],
   filteredUsageList: [],
   activeTab: 'usage',
@@ -464,6 +465,10 @@ function applyCurrentView() {
 
   state.summary = activeDataset.summary;
   state.usageList = activeDataset.usageList;
+  // パソコンタブの利用明細のみ未来の予定分も含めて全件表示する（計算には使わない）
+  state.tableUsageList = state.currentView === 'pc' && pcData
+    ? (pcData.allUsageList || pcData.usageList).map(item => ({ ...item }))
+    : state.usageList;
   state.repaymentList = activeDataset.repaymentList;
 
   // 直近の返済期限および超過分・予告の集計（2段仕様判定）
@@ -481,7 +486,7 @@ function applyCurrentView() {
   }
 
   // 店舗リストの取得と全選択初期化
-  state.allStores = [...new Set(state.usageList.map(item => item.store))];
+  state.allStores = [...new Set(state.tableUsageList.map(item => item.store))];
   state.selectedStores = new Set(state.allStores);
 
   // チェックボックスUIの生成
@@ -612,6 +617,7 @@ function parseSingleCSV(csvText) {
   
   const summary = createDefaultSummary();
   const usageList = [];
+  const allUsageList = [];
   const repaymentList = [];
 
   let summaryFound = false;
@@ -741,11 +747,7 @@ function parseSingleCSV(csvText) {
 
     if (cols[usageDateIdx] && cols[usageDateIdx] !== '利用日' && isDate(cols[usageDateIdx])) {
       const usageDate = cols[usageDateIdx];
-      // TODAYより未来の利用日は予定のため表示・計算対象から除外
-      if (isFutureDate(usageDate)) {
-        hasFutureUsage = true;
-        continue;
-      }
+      const isFutureUsage = isFutureDate(usageDate);
       const dueDate = cols[dueDateIdx] && isDate(cols[dueDateIdx]) ? cols[dueDateIdx] : (cols[dueDateIdx] || '-');
       const storeName = cols[storeIdx] || '不明';
       const usageAmount = parseNumber(cols[amountIdx]);
@@ -782,8 +784,8 @@ function parseSingleCSV(csvText) {
       }
 
       if (usageAmount > 0) {
-        usageList.push({
-          id: `usage-${usageList.length}`,
+        const usageItem = {
+          id: `usage-${allUsageList.length}`,
           date: usageDate,
           dueDate: dueDate,
           store: storeName,
@@ -796,7 +798,15 @@ function parseSingleCSV(csvText) {
             text: statusText,
             key: statusKey
           }
-        });
+        };
+        allUsageList.push(usageItem);
+
+        // TODAYより未来の利用日は計算・グラフ・直近返済期限の対象から除外
+        if (isFutureUsage) {
+          hasFutureUsage = true;
+        } else {
+          usageList.push({ ...usageItem, id: `usage-${usageList.length}` });
+        }
       }
     }
 
@@ -890,6 +900,7 @@ function parseSingleCSV(csvText) {
     plannedSummary,
     dueSummary,
     usageList,
+    allUsageList,
     repaymentList
   };
 }
@@ -1513,7 +1524,7 @@ function renderKPI() {
 
   // 件数バッジ更新
   const elUsageCount = document.getElementById('usage-count');
-  if (elUsageCount) elUsageCount.textContent = state.usageList.length;
+  if (elUsageCount) elUsageCount.textContent = state.tableUsageList.length;
   const elRepayCount = document.getElementById('repayment-count');
   if (elRepayCount) elRepayCount.textContent = state.repaymentList.length;
 }
@@ -1599,7 +1610,7 @@ function updateToggleAllBtn() {
  * フィルター・検索・ソートの適用
  */
 function applyFilters() {
-  let result = [...state.usageList];
+  let result = [...state.tableUsageList];
 
   // 店舗チェックボックスフィルター
   result = result.filter(item => state.selectedStores.has(item.store));
