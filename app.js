@@ -8,17 +8,47 @@
  */
 
 // Googleスプレッドシートの公開CSV URL
-const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQVCYqe59Zkq1-9vhu1MX_O8jnL84l_zAvUsyEAc5qrb6gUXG5LdoMYl3RLYSq19qAfeY7bawrSg1wb/pub?gid=1628160295&single=true&output=csv';
+const CSV_URLS = {
+  normal: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQVCYqe59Zkq1-9vhu1MX_O8jnL84l_zAvUsyEAc5qrb6gUXG5LdoMYl3RLYSq19qAfeY7bawrSg1wb/pub?gid=1628160295&single=true&output=csv',
+  pc: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQVCYqe59Zkq1-9vhu1MX_O8jnL84l_zAvUsyEAc5qrb6gUXG5LdoMYl3RLYSq19qAfeY7bawrSg1wb/pub?gid=1173173588&single=true&output=csv'
+};
 
-// LocalStorageのキー定義
+// LocalStorage / SessionStorageのキー定義
 const STORAGE_KEYS = {
-  CSV_DATA: 'debt_management_csv_data',
-  LAST_SYNC: 'debt_management_last_sync'
+  CSV_DATA_NORMAL: 'debt_management_csv_data',
+  CSV_DATA_PC: 'debt_management_csv_data_pc',
+  LAST_SYNC: 'debt_management_last_sync',
+  ACTIVE_VIEW: 'debt_management_active_view'
 };
 
 // アプリケーションの状態管理オブジェクト
 const state = {
-  summary: {
+  currentView: 'combined', // 'combined' | 'normal' | 'pc'
+  datasets: {
+    normal: null,
+    pc: null
+  },
+  summary: createDefaultSummary(),
+  usageList: [],
+  repaymentList: [],
+  filteredUsageList: [],
+  activeTab: 'usage',
+  selectedStores: new Set(),
+  allStores: [],
+  sortOrder: 'date-asc', // デフォルト: 古い順
+  searchQuery: '',
+  hasShownInitialModal: false, // ページ初期ロード時のポップアップ表示判定フラグ
+  charts: {
+    store: null,
+    monthly: null
+  }
+};
+
+/**
+ * サマリー初期オブジェクトを生成
+ */
+function createDefaultSummary() {
+  return {
     totalUsed: 0,
     totalRepaid: 0,
     principalRepaid: 0,
@@ -47,21 +77,8 @@ const state = {
       countdown: '--',
       countdownClass: ''
     }
-  },
-  usageList: [],
-  repaymentList: [],
-  filteredUsageList: [],
-  activeTab: 'usage',
-  selectedStores: new Set(),
-  allStores: [],
-  sortOrder: 'date-asc', // デフォルト: 古い順
-  searchQuery: '',
-  hasShownInitialModal: false, // ページ初期ロード時のポップアップ表示判定フラグ
-  charts: {
-    store: null,
-    monthly: null
-  }
-};
+  };
+}
 
 // DOM要素の読み込み完了時に初期化
 document.addEventListener('DOMContentLoaded', () => {
@@ -69,27 +86,79 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /**
+ * 初期表示ビューを決定
+ * リロード時は直前のタブを維持し、URLアクセス時は「すべて」をデフォルトにする
+ * @returns {'combined' | 'normal' | 'pc'}
+ */
+function resolveInitialView() {
+  try {
+    let navType = 'navigate';
+    if (typeof performance !== 'undefined' && performance.getEntriesByType) {
+      const navEntries = performance.getEntriesByType('navigation');
+      if (navEntries && navEntries.length > 0 && navEntries[0].type) {
+        navType = navEntries[0].type;
+      }
+    } else if (typeof performance !== 'undefined' && performance.navigation) {
+      navType = performance.navigation.type === 1 ? 'reload' : 'navigate';
+    }
+
+    if (navType === 'reload') {
+      const savedView = sessionStorage.getItem(STORAGE_KEYS.ACTIVE_VIEW);
+      if (['combined', 'normal', 'pc'].includes(savedView)) {
+        return savedView;
+      }
+    }
+  } catch (err) {
+    console.warn('初期タブ判定に失敗しました:', err);
+  }
+  return 'combined';
+}
+
+/**
+ * ビュー切り替えボタンの選択状態を現在のビューと同期
+ */
+function syncViewButtons(viewName) {
+  const viewButtons = document.querySelectorAll('.m3-segmented-btn[data-view]');
+  viewButtons.forEach(btn => {
+    const isActive = btn.getAttribute('data-view') === viewName;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-selected', String(isActive));
+  });
+}
+
+/**
  * アプリケーションの初期化
  * LocalStorageキャッシュの即時描画 & バックグラウンド差分更新
  */
 function initApp() {
+  state.currentView = resolveInitialView();
+  try {
+    sessionStorage.setItem(STORAGE_KEYS.ACTIVE_VIEW, state.currentView);
+  } catch (err) {
+    console.warn('表示タブの保存に失敗しました:', err);
+  }
+  syncViewButtons(state.currentView);
+
   setupEventListeners();
 
   // LocalStorageから前回キャッシュデータの読み込みを試行
-  let cachedCsv = localStorage.getItem(STORAGE_KEYS.CSV_DATA);
+  let cachedNormal = localStorage.getItem(STORAGE_KEYS.CSV_DATA_NORMAL);
+  const cachedPc = localStorage.getItem(STORAGE_KEYS.CSV_DATA_PC);
   const cachedSyncTime = localStorage.getItem(STORAGE_KEYS.LAST_SYNC);
 
   // 古いキャッシュ（10/24返済未反映データ）を検知した場合は破棄して完全リフレッシュ
-  if (cachedCsv && (!cachedCsv.includes('2026/10/24') || !cachedCsv.includes('8454'))) {
-    localStorage.removeItem(STORAGE_KEYS.CSV_DATA);
+  if (cachedNormal && (!cachedNormal.includes('2026/10/24') || !cachedNormal.includes('8454'))) {
+    localStorage.removeItem(STORAGE_KEYS.CSV_DATA_NORMAL);
     localStorage.removeItem(STORAGE_KEYS.LAST_SYNC);
-    cachedCsv = null;
+    cachedNormal = null;
   }
 
-  if (cachedCsv) {
+  if (cachedNormal && cachedPc) {
     // キャッシュが存在する場合: 即座にパース・描画して表示を高速化 (0ms)
     try {
-      parseCSVData(cachedCsv, true);
+      state.datasets.normal = parseSingleCSV(cachedNormal);
+      state.datasets.pc = parseSingleCSV(cachedPc);
+      applyCurrentView();
       hideInitialLoader();
       
       if (cachedSyncTime) {
@@ -150,10 +219,22 @@ function setupEventListeners() {
   const refreshBtn = document.getElementById('refresh-btn');
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => {
-      localStorage.removeItem(STORAGE_KEYS.CSV_DATA);
+      localStorage.removeItem(STORAGE_KEYS.CSV_DATA_NORMAL);
+      localStorage.removeItem(STORAGE_KEYS.CSV_DATA_PC);
       fetchData(false);
     });
   }
+
+  // ビュー切り替えボタン (通常 / パソコン / 統合)
+  const viewButtons = document.querySelectorAll('.m3-segmented-btn[data-view]');
+  viewButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetView = btn.getAttribute('data-view');
+      if (targetView) {
+        switchView(targetView);
+      }
+    });
+  });
 
   // アラート閉じボタン
   const alertCloseBtn = document.getElementById('alert-close-btn');
@@ -239,7 +320,35 @@ function setupEventListeners() {
 }
 
 /**
- * GoogleスプレッドシートのCSVデータを非同期取得
+ * 単一CSV URLをキャッシュバスター付きで取得
+ * @param {string} url - 対象CSV URL
+ * @param {string|null} localFallback - ローカルフォールバックファイルパス
+ */
+async function fetchSingleCSV(url, localFallback = null) {
+  const cacheBusterUrl = `${url}&_cb=${Date.now()}`;
+  try {
+    const response = await fetch(cacheBusterUrl, { cache: 'no-store' });
+    if (!response.ok) {
+      throw new Error(`HTTPステータス: ${response.status}`);
+    }
+    return await response.text();
+  } catch (networkError) {
+    if (localFallback) {
+      try {
+        const localResp = await fetch(`${localFallback}?_cb=${Date.now()}`);
+        if (localResp.ok) {
+          return await localResp.text();
+        }
+      } catch (localErr) {
+        throw networkError;
+      }
+    }
+    throw networkError;
+  }
+}
+
+/**
+ * GoogleスプレッドシートのCSVデータ（通常シート・パソコンシート）を並列取得
  * @param {boolean} isBackground - バックグラウンド更新かどうか
  */
 async function fetchData(isBackground = false) {
@@ -249,43 +358,30 @@ async function fetchData(isBackground = false) {
   }
 
   try {
-    const cacheBusterUrl = `${CSV_URL}&_cb=${Date.now()}`;
-    let csvText = '';
-    try {
-      const response = await fetch(cacheBusterUrl, { cache: 'no-store' });
-      if (!response.ok) {
-        throw new Error(`HTTPステータス: ${response.status}`);
-      }
-      csvText = await response.text();
-    } catch (networkError) {
-      // ローカルfile:///環境やCORS制限等の場合、最新ローカルファイルへのフォールバック取得を試行
-      try {
-        const localResp = await fetch(`./latest_csv.txt?_cb=${Date.now()}`);
-        if (localResp.ok) {
-          csvText = await localResp.text();
-        } else {
-          throw networkError;
-        }
-      } catch (localErr) {
-        throw networkError;
-      }
-    }
-    
+    const [normalCsvText, pcCsvText] = await Promise.all([
+      fetchSingleCSV(CSV_URLS.normal, './latest_csv.txt'),
+      fetchSingleCSV(CSV_URLS.pc, null)
+    ]);
+
     // LocalStorageに保存されている前回のCSVデータと比較
-    const cachedCsv = localStorage.getItem(STORAGE_KEYS.CSV_DATA);
-    const isDifferent = cachedCsv !== csvText;
+    const cachedNormal = localStorage.getItem(STORAGE_KEYS.CSV_DATA_NORMAL);
+    const cachedPc = localStorage.getItem(STORAGE_KEYS.CSV_DATA_PC);
+    const isDifferent = cachedNormal !== normalCsvText || cachedPc !== pcCsvText;
 
     const now = new Date();
     const timeString = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-    if (isDifferent || !cachedCsv) {
+    if (isDifferent || !cachedNormal || !cachedPc) {
       // 差異がある場合、または初回取得時はLocalStorageを更新して画面再描画
-      localStorage.setItem(STORAGE_KEYS.CSV_DATA, csvText);
+      localStorage.setItem(STORAGE_KEYS.CSV_DATA_NORMAL, normalCsvText);
+      localStorage.setItem(STORAGE_KEYS.CSV_DATA_PC, pcCsvText);
       localStorage.setItem(STORAGE_KEYS.LAST_SYNC, timeString);
-      
-      parseCSVData(csvText, false);
-      
-      if (isBackground && cachedCsv) {
+
+      state.datasets.normal = parseSingleCSV(normalCsvText);
+      state.datasets.pc = parseSingleCSV(pcCsvText);
+      applyCurrentView();
+
+      if (isBackground && cachedNormal && cachedPc) {
         showAlert('success', '更新完了', 'バックグラウンドで最新データを反映しました');
       } else if (!isBackground) {
         showAlert('success', '完了', 'データを正常に読み込みました');
@@ -299,7 +395,7 @@ async function fetchData(isBackground = false) {
     }
 
     updateStatus(false, '同期完了');
-    
+
     // 更新日時表示
     const lastSyncEl = document.getElementById('last-sync-time');
     if (lastSyncEl) {
@@ -309,9 +405,10 @@ async function fetchData(isBackground = false) {
   } catch (error) {
     console.error('データ取得エラー:', error);
     updateStatus(false, '取得失敗');
-    
-    const cachedCsv = localStorage.getItem(STORAGE_KEYS.CSV_DATA);
-    if (cachedCsv) {
+
+    const cachedNormal = localStorage.getItem(STORAGE_KEYS.CSV_DATA_NORMAL);
+    const cachedPc = localStorage.getItem(STORAGE_KEYS.CSV_DATA_PC);
+    if (cachedNormal && cachedPc) {
       showAlert('warning', 'オフライン表示', `最新のデータ取得に失敗したため前回の保存データを表示しています: ${error.message}`);
     } else {
       showAlert('error', 'エラー', `データの取得に失敗しました: ${error.message}`);
@@ -323,17 +420,202 @@ async function fetchData(isBackground = false) {
 }
 
 /**
- * CSVテキストをパースしてデータオブジェクトを生成
- * @param {string} csvText - 取得したCSV文字列
- * @param {boolean} isInitialRender - キャッシュ等による初期描画かどうか
+ * ビュー（通常 / パソコン / 統合）を切り替え
+ * @param {'normal' | 'pc' | 'combined'} viewName
  */
-function parseCSVData(csvText, isInitialRender = false) {
+function switchView(viewName) {
+  if (!['normal', 'pc', 'combined'].includes(viewName)) return;
+  if (state.currentView === viewName) return;
+
+  state.currentView = viewName;
+  try {
+    sessionStorage.setItem(STORAGE_KEYS.ACTIVE_VIEW, viewName);
+  } catch (err) {
+    console.warn('表示タブの保存に失敗しました:', err);
+  }
+
+  syncViewButtons(viewName);
+
+  applyCurrentView();
+}
+
+/**
+ * 現在のビューに応じて表示用データセットを構築し、全エリアを再描画
+ */
+function applyCurrentView() {
+  const normalData = state.datasets.normal;
+  const pcData = state.datasets.pc;
+
+  if (!normalData && !pcData) return;
+
+  let activeDataset = null;
+  if (state.currentView === 'pc') {
+    // パソコンタブのみ総利用額・残額・返済率を未来分込みのシート全体値で表示
+    activeDataset = pcData
+      ? cloneDatasetWithSummary(pcData, pcData.plannedSummary || pcData.summary)
+      : createEmptyDataset();
+  } else if (state.currentView === 'combined') {
+    activeDataset = buildCombinedDataset(normalData, pcData);
+  } else {
+    activeDataset = normalData
+      ? cloneDatasetWithSummary(normalData, normalData.activeSummary || normalData.summary)
+      : createEmptyDataset();
+  }
+
+  state.summary = activeDataset.summary;
+  state.usageList = activeDataset.usageList;
+  state.repaymentList = activeDataset.repaymentList;
+
+  // 直近の返済期限および超過分・予告の集計（2段仕様判定）
+  calculateNextDueDate();
+
+  // 統合ビュー時は明日の利息を通常分・パソコン分それぞれの計算結果から合算
+  if (state.currentView === 'combined' && normalData && pcData) {
+    const normalInterest = calculateDatasetTomorrowInterest(normalData);
+    const pcInterest = calculateDatasetTomorrowInterest(pcData);
+    state.summary.tomorrowNormalInterest = normalInterest.tomorrowNormalInterest + pcInterest.tomorrowNormalInterest;
+    state.summary.tomorrowOverdueInterest = normalInterest.tomorrowOverdueInterest + pcInterest.tomorrowOverdueInterest;
+    state.summary.tomorrowInterest = state.summary.tomorrowNormalInterest + state.summary.tomorrowOverdueInterest;
+    state.summary.isNormalInterestExempt = normalInterest.isNormalInterestExempt && pcInterest.isNormalInterestExempt;
+    state.summary.exemptionRemainingDays = Math.min(normalInterest.exemptionRemainingDays, pcInterest.exemptionRemainingDays);
+  }
+
+  // 店舗リストの取得と全選択初期化
+  state.allStores = [...new Set(state.usageList.map(item => item.store))];
+  state.selectedStores = new Set(state.allStores);
+
+  // チェックボックスUIの生成
+  populateStoreCheckboxes();
+
+  // 画面の各領域を描画
+  renderKPI();
+  renderCharts();
+  applyFilters();
+  renderRepaymentTable();
+
+  // ページを開いた初回のみ、直近の返済期限ポップアップを表示
+  if (!state.hasShownInitialModal) {
+    showDueModal();
+    state.hasShownInitialModal = true;
+  }
+}
+
+/**
+ * 空データセットを生成
+ */
+function createEmptyDataset() {
+  return {
+    summary: createDefaultSummary(),
+    usageList: [],
+    repaymentList: []
+  };
+}
+
+/**
+ * データセットを指定サマリー付きでコピーして元データの破壊的変更を防止
+ */
+function cloneDatasetWithSummary(dataset, summarySource) {
+  return {
+    summary: {
+      ...summarySource,
+      nextDue: { ...summarySource.nextDue }
+    },
+    usageList: dataset.usageList.map(item => ({ ...item })),
+    repaymentList: dataset.repaymentList.map(item => ({ ...item }))
+  };
+}
+
+/**
+ * 通常シートとパソコンシートを統合したデータセットを生成
+ * （すべてタブのパソコン分のみ、TODAYまでに返済期限が来ているものだけ計算対象とする）
+ */
+function buildCombinedDataset(normalData, pcData) {
+  const normal = normalData || createEmptyDataset();
+  const pc = pcData || createEmptyDataset();
+  const normalSummary = normal.activeSummary || normal.summary;
+  const pcSummary = pc.dueSummary || pc.activeSummary || pc.summary;
+
+  const summary = createDefaultSummary();
+  summary.totalUsed = normalSummary.totalUsed + pcSummary.totalUsed;
+  summary.principalRepaid = normalSummary.principalRepaid + pcSummary.principalRepaid;
+  summary.balance = normalSummary.balance + pcSummary.balance;
+  summary.totalInterest = normalSummary.totalInterest + pcSummary.totalInterest;
+  summary.totalOverdueInterest = normalSummary.totalOverdueInterest + pcSummary.totalOverdueInterest;
+  summary.repayRate = summary.totalUsed > 0 ? (summary.principalRepaid / summary.totalUsed) * 100 : 0;
+  summary.normalInterestRate = normalData ? normalSummary.normalInterestRate : pcSummary.normalInterestRate;
+  summary.overdueInterestRate = normalData ? normalSummary.overdueInterestRate : pcSummary.overdueInterestRate;
+  summary.exemptionDays = normalData ? normalSummary.exemptionDays : pcSummary.exemptionDays;
+  summary.exemptionAmount = normalData ? normalSummary.exemptionAmount : pcSummary.exemptionAmount;
+
+  const usageList = [
+    ...normal.usageList.map((item, idx) => ({ ...item, id: `normal-usage-${idx}` })),
+    ...pc.usageList.map((item, idx) => ({ ...item, id: `pc-usage-${idx}` }))
+  ];
+
+  const repaymentList = [
+    ...normal.repaymentList.map((item, idx) => ({ ...item, id: `normal-repay-${idx}` })),
+    ...pc.repaymentList.map((item, idx) => ({ ...item, id: `pc-repay-${idx}` }))
+  ].sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  const actualRepaidTotal = repaymentList.reduce((sum, item) => sum + item.amount, 0);
+  summary.totalRepaid = actualRepaidTotal > 0 ? actualRepaidTotal : summary.principalRepaid;
+  summary.interestRepaid = Math.max(0, summary.totalRepaid - summary.principalRepaid);
+
+  return {
+    summary,
+    usageList,
+    repaymentList
+  };
+}
+
+/**
+ * 指定データセット単体における明日の利息内訳を計算
+ */
+function calculateDatasetTomorrowInterest(dataset) {
+  const savedSummary = state.summary;
+  const savedUsage = state.usageList;
+  const savedRepay = state.repaymentList;
+
+  const tempSummary = {
+    ...dataset.summary,
+    nextDue: { ...dataset.summary.nextDue }
+  };
+
+  state.summary = tempSummary;
+  state.usageList = dataset.usageList;
+  state.repaymentList = dataset.repaymentList;
+
+  calculateNextDueDate();
+
+  const result = {
+    tomorrowNormalInterest: state.summary.tomorrowNormalInterest,
+    tomorrowOverdueInterest: state.summary.tomorrowOverdueInterest,
+    tomorrowInterest: state.summary.tomorrowInterest,
+    isNormalInterestExempt: state.summary.isNormalInterestExempt,
+    exemptionRemainingDays: state.summary.exemptionRemainingDays
+  };
+
+  state.summary = savedSummary;
+  state.usageList = savedUsage;
+  state.repaymentList = savedRepay;
+
+  return result;
+}
+
+/**
+ * CSVテキストをパースしてデータセットオブジェクトを生成
+ * @param {string} csvText - 取得したCSV文字列
+ * @returns {{ summary: object, activeSummary: object, plannedSummary: object, usageList: Array, repaymentList: Array }}
+ */
+function parseSingleCSV(csvText) {
   const lines = csvText.split(/\r?\n/).map(line => line.trim()).filter(line => line.length > 0);
   
-  state.usageList = [];
-  state.repaymentList = [];
+  const summary = createDefaultSummary();
+  const usageList = [];
+  const repaymentList = [];
 
   let summaryFound = false;
+  let hasFutureUsage = false;
 
   // 明細カラムの動的マッピング用変数
   let detailColMap = {
@@ -372,62 +654,62 @@ function parseCSVData(csvText, isInitialRender = false) {
 
       // 金利の取得
       if (idxNormalRate !== -1 && nextLine[idxNormalRate] !== undefined && nextLine[idxNormalRate] !== '') {
-        state.summary.normalInterestRate = nextLine[idxNormalRate];
+        summary.normalInterestRate = nextLine[idxNormalRate];
       }
       if (idxOverdueRate !== -1 && nextLine[idxOverdueRate] !== undefined && nextLine[idxOverdueRate] !== '') {
-        state.summary.overdueInterestRate = nextLine[idxOverdueRate];
+        summary.overdueInterestRate = nextLine[idxOverdueRate];
       }
 
       // 総利用額 (D2)
       if (idxTotalUsed !== -1 && nextLine[idxTotalUsed] !== undefined) {
-        state.summary.totalUsed = parseNumber(nextLine[idxTotalUsed]);
+        summary.totalUsed = parseNumber(nextLine[idxTotalUsed]);
       }
       
       // 免除ルールの対象金額（スプレッドシートの「金額」列）
       if (idxAmount !== -1 && nextLine[idxAmount] !== undefined && nextLine[idxAmount] !== '') {
-        state.summary.exemptionAmount = parseNumber(nextLine[idxAmount]);
+        summary.exemptionAmount = parseNumber(nextLine[idxAmount]);
       } else {
-        state.summary.exemptionAmount = 2000;
+        summary.exemptionAmount = 2000;
       }
 
       // 元金返済額（スプレッドシートの「元金返済額」列）
       if (idxPrincipalRepaid !== -1 && nextLine[idxPrincipalRepaid] !== undefined) {
-        state.summary.principalRepaid = parseNumber(nextLine[idxPrincipalRepaid]);
+        summary.principalRepaid = parseNumber(nextLine[idxPrincipalRepaid]);
       }
 
       // 残額
       if (idxBalance !== -1 && nextLine[idxBalance] !== undefined) {
-        state.summary.balance = parseNumber(nextLine[idxBalance]);
+        summary.balance = parseNumber(nextLine[idxBalance]);
       }
 
       // 利息合計 (G2)
       if (idxInterest !== -1 && nextLine[idxInterest] !== undefined) {
-        state.summary.totalInterest = parseNumber(nextLine[idxInterest]);
+        summary.totalInterest = parseNumber(nextLine[idxInterest]);
       }
 
       // 超過利息合計 (H2)
       if (idxOverdueInterest !== -1 && nextLine[idxOverdueInterest] !== undefined) {
-        state.summary.totalOverdueInterest = parseNumber(nextLine[idxOverdueInterest]);
+        summary.totalOverdueInterest = parseNumber(nextLine[idxOverdueInterest]);
       }
 
       // 初期値としての総返済額（返済履歴明細の合計で確定）
-      state.summary.totalRepaid = state.summary.principalRepaid;
-      state.summary.interestRepaid = 0;
+      summary.totalRepaid = summary.principalRepaid;
+      summary.interestRepaid = 0;
 
       // 返済率
       if (idxRepayRate !== -1 && nextLine[idxRepayRate] !== undefined) {
         const rateStr = nextLine[idxRepayRate] || '0';
-        state.summary.repayRate = parseFloat(rateStr.replace('%', '')) || 0;
+        summary.repayRate = parseFloat(rateStr.replace('%', '')) || 0;
       }
 
       // 明日の利息
       if (idxTomorrow !== -1 && nextLine[idxTomorrow] !== undefined) {
-        state.summary.tomorrowInterest = parseNumber(nextLine[idxTomorrow]);
+        summary.tomorrowInterest = parseNumber(nextLine[idxTomorrow]);
       }
 
       // 免除ルール(日数)
       if (idxExemption !== -1 && nextLine[idxExemption] !== undefined) {
-        state.summary.exemptionDays = nextLine[idxExemption] || '0';
+        summary.exemptionDays = nextLine[idxExemption] || '0';
       }
 
       summaryFound = true;
@@ -452,12 +734,18 @@ function parseCSVData(csvText, isInitialRender = false) {
 
     // 利用明細のパース
     const usageDateIdx = detailColMap.usageDate !== -1 ? detailColMap.usageDate : 0;
-    const dueDateIdx = detailColMap.dueDate !== -1 ? detailColMap.dueDate : 1;
+    // 返済期限は各シートのE列（インデックス4）を参照
+    const dueDateIdx = 4;
     const storeIdx = detailColMap.store !== -1 ? detailColMap.store : 2;
     const amountIdx = detailColMap.amount !== -1 ? detailColMap.amount : 3;
 
     if (cols[usageDateIdx] && cols[usageDateIdx] !== '利用日' && isDate(cols[usageDateIdx])) {
       const usageDate = cols[usageDateIdx];
+      // TODAYより未来の利用日は予定のため表示・計算対象から除外
+      if (isFutureDate(usageDate)) {
+        hasFutureUsage = true;
+        continue;
+      }
       const dueDate = cols[dueDateIdx] && isDate(cols[dueDateIdx]) ? cols[dueDateIdx] : (cols[dueDateIdx] || '-');
       const storeName = cols[storeIdx] || '不明';
       const usageAmount = parseNumber(cols[amountIdx]);
@@ -494,8 +782,8 @@ function parseCSVData(csvText, isInitialRender = false) {
       }
 
       if (usageAmount > 0) {
-        state.usageList.push({
-          id: `usage-${state.usageList.length}`,
+        usageList.push({
+          id: `usage-${usageList.length}`,
           date: usageDate,
           dueDate: dueDate,
           store: storeName,
@@ -521,8 +809,8 @@ function parseCSVData(csvText, isInitialRender = false) {
       const repayAmount = parseNumber(cols[repayAmountIdx]);
       
       if (repayAmount > 0) {
-        state.repaymentList.push({
-          id: `repay-${state.repaymentList.length}`,
+        repaymentList.push({
+          id: `repay-${repaymentList.length}`,
           date: repayDate,
           amount: repayAmount
         });
@@ -530,47 +818,80 @@ function parseCSVData(csvText, isInitialRender = false) {
     }
   }
 
-  // 返済履歴明細から正確な総返済額および利息返済額を算出
-  const actualRepaidTotal = state.repaymentList.reduce((sum, item) => sum + item.amount, 0);
+  // 返済履歴明細から正確な総返済額および利息返済額を算出（シート全体の予定サマリー）
+  const actualRepaidTotal = repaymentList.reduce((sum, item) => sum + item.amount, 0);
+  const plannedSummary = {
+    ...summary,
+    nextDue: { ...summary.nextDue }
+  };
+
   if (actualRepaidTotal > 0) {
-    state.summary.totalRepaid = actualRepaidTotal;
-    // 利息返済額 = 総返済額 - 元金返済額 (0以上)
-    state.summary.interestRepaid = Math.max(0, actualRepaidTotal - state.summary.principalRepaid);
+    plannedSummary.totalRepaid = actualRepaidTotal;
+    plannedSummary.interestRepaid = Math.max(0, actualRepaidTotal - plannedSummary.principalRepaid);
   }
 
   // 万一サマリー行が見つからなかった場合の動的フォールバック計算
   if (!summaryFound) {
-    const calcUsed = state.usageList.reduce((sum, item) => sum + item.amount, 0);
-    const calcRepaid = state.repaymentList.reduce((sum, item) => sum + item.amount, 0);
-    state.summary.totalUsed = calcUsed;
-    state.summary.totalRepaid = calcRepaid;
-    state.summary.principalRepaid = calcRepaid;
-    state.summary.interestRepaid = 0;
-    state.summary.balance = calcUsed - calcRepaid;
-    state.summary.repayRate = calcUsed > 0 ? (calcRepaid / calcUsed) * 100 : 0;
+    const calcUsed = usageList.reduce((sum, item) => sum + item.amount, 0);
+    const calcRepaid = repaymentList.reduce((sum, item) => sum + item.amount, 0);
+    plannedSummary.totalUsed = calcUsed;
+    plannedSummary.totalRepaid = calcRepaid;
+    plannedSummary.principalRepaid = calcRepaid;
+    plannedSummary.interestRepaid = 0;
+    plannedSummary.balance = calcUsed - calcRepaid;
+    plannedSummary.repayRate = calcUsed > 0 ? (calcRepaid / calcUsed) * 100 : 0;
   }
 
-  // 直近の返済期限および超過分・予告の集計（2段仕様判定）
-  calculateNextDueDate();
+  // TODAY以前のみを集計対象とした実績サマリー（すべて・通常タブ用）
+  const activeSummary = {
+    ...plannedSummary,
+    nextDue: { ...plannedSummary.nextDue }
+  };
+  if (hasFutureUsage) {
+    const activeTotalUsed = usageList.reduce((sum, item) => sum + item.amount, 0);
+    const activePrincipalRepaid = usageList.reduce((sum, item) => sum + Math.min(item.amount, item.resolvedAmount), 0);
+    const activeBalance = usageList.reduce((sum, item) => sum + Math.max(0, item.amount - item.resolvedAmount), 0);
+    const activeInterest = usageList.reduce((sum, item) => sum + item.interest, 0);
+    const activeOverdueInterest = usageList.reduce((sum, item) => sum + item.overdueInterest, 0);
 
-  // 店舗リストの取得と全選択初期化
-  state.allStores = [...new Set(state.usageList.map(item => item.store))];
-  state.selectedStores = new Set(state.allStores);
-
-  // チェックボックスUIの生成
-  populateStoreCheckboxes();
-
-  // 画面の各領域を描画
-  renderKPI();
-  renderCharts();
-  applyFilters();
-  renderRepaymentTable();
-
-  // ページを開いた初回のみ、直近の返済期限ポップアップを表示
-  if (!state.hasShownInitialModal) {
-    showDueModal();
-    state.hasShownInitialModal = true;
+    activeSummary.totalUsed = activeTotalUsed;
+    activeSummary.principalRepaid = activePrincipalRepaid;
+    activeSummary.balance = activeBalance;
+    activeSummary.totalInterest = activeInterest;
+    activeSummary.totalOverdueInterest = activeOverdueInterest;
+    activeSummary.repayRate = activeTotalUsed > 0 ? (activePrincipalRepaid / activeTotalUsed) * 100 : 0;
+    if (actualRepaidTotal > 0) {
+      activeSummary.totalRepaid = actualRepaidTotal;
+      activeSummary.interestRepaid = Math.max(0, actualRepaidTotal - activePrincipalRepaid);
+    }
   }
+
+  // TODAYまでに返済期限(E列)が来ている明細のみを集計したサマリー（すべてタブのパソコン分特別処理用）
+  const dueItems = usageList.filter(item => isDate(item.dueDate) && !isFutureDate(item.dueDate));
+  const dueSummary = {
+    ...activeSummary,
+    nextDue: { ...activeSummary.nextDue }
+  };
+  const dueTotalUsed = dueItems.reduce((sum, item) => sum + item.amount, 0);
+  const duePrincipalRepaid = dueItems.reduce((sum, item) => sum + Math.min(item.amount, item.resolvedAmount), 0);
+  const dueBalance = dueItems.reduce((sum, item) => sum + Math.max(0, item.amount - item.resolvedAmount), 0);
+  const dueInterest = dueItems.reduce((sum, item) => sum + item.interest, 0);
+  const dueOverdueInterest = dueItems.reduce((sum, item) => sum + item.overdueInterest, 0);
+  dueSummary.totalUsed = dueTotalUsed;
+  dueSummary.principalRepaid = duePrincipalRepaid;
+  dueSummary.balance = dueBalance;
+  dueSummary.totalInterest = dueInterest;
+  dueSummary.totalOverdueInterest = dueOverdueInterest;
+  dueSummary.repayRate = dueTotalUsed > 0 ? (duePrincipalRepaid / dueTotalUsed) * 100 : 0;
+
+  return {
+    summary: activeSummary,
+    activeSummary,
+    plannedSummary,
+    dueSummary,
+    usageList,
+    repaymentList
+  };
 }
 
 /**
@@ -1016,6 +1337,19 @@ function isDate(val) {
 }
 
 /**
+ * TODAYより未来の日付かどうかを判定
+ * @param {string} val - 日付文字列
+ */
+function isFutureDate(val) {
+  if (!val || !isDate(val)) return false;
+  const parts = val.trim().split(/[\/\-]/);
+  const targetDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return targetDate.getTime() > today.getTime();
+}
+
+/**
  * KPIサマリーの描画
  */
 function renderKPI() {
@@ -1428,7 +1762,8 @@ function renderStoreChart() {
   // M3の計算されたトーンカラー
   const backgroundColors = [
     '#00639b', '#51606f', '#6b5778', '#146c2e', 
-    '#7c5800', '#ba1a1a', '#006874', '#49454f'
+    '#7c5800', '#ba1a1a', '#006874', '#49454f',
+    '#7d5260', '#386a20'
   ];
 
   if (state.charts.store) {
@@ -1441,7 +1776,7 @@ function renderStoreChart() {
       labels: labels,
       datasets: [{
         data: data,
-        backgroundColor: backgroundColors.slice(0, labels.length),
+        backgroundColor: labels.map((_, idx) => backgroundColors[idx % backgroundColors.length]),
         borderWidth: 2,
         borderColor: '#fdfcff'
       }]
@@ -1573,8 +1908,8 @@ function renderMonthlyChart() {
           borderColor: '#ba1a1a',
           backgroundColor: '#ba1a1a',
           borderWidth: 2,
-          pointRadius: 4,
-          pointHoverRadius: 6,
+          pointRadius: 2,
+          pointHoverRadius: 4,
           pointBackgroundColor: '#ba1a1a',
           tension: 0.15,
           order: 1
@@ -1632,7 +1967,9 @@ function renderMonthlyChart() {
             display: false
           },
           ticks: {
-            autoSkip: false,
+            autoSkip: allMonths.length > 14,
+            maxTicksLimit: allMonths.length > 14 ? 12 : undefined,
+            maxRotation: allMonths.length > 14 ? 45 : 0,
             color: '#79747e',
             font: {
               family: "'Roboto', 'Noto Sans JP', sans-serif",

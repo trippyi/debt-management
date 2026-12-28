@@ -17,7 +17,7 @@
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 
 <body>
@@ -49,6 +49,24 @@
         </button>
       </div>
     </header>
+
+    <!-- ビュー切り替えスイッチ (M3 Segmented Button) -->
+    <div class="view-switch-bar">
+      <div class="m3-segmented-group" role="tablist" aria-label="表示データの切り替え">
+        <button type="button" class="m3-segmented-btn active" id="view-combined-btn" data-view="combined" role="tab" aria-selected="true">
+          <span class="material-symbols-outlined seg-icon">layers</span>
+          <span>すべて</span>
+        </button>
+        <button type="button" class="m3-segmented-btn" id="view-normal-btn" data-view="normal" role="tab" aria-selected="false">
+          <span class="material-symbols-outlined seg-icon">receipt_long</span>
+          <span>通常</span>
+        </button>
+        <button type="button" class="m3-segmented-btn" id="view-pc-btn" data-view="pc" role="tab" aria-selected="false">
+          <span class="material-symbols-outlined seg-icon">computer</span>
+          <span>パソコン</span>
+        </button>
+      </div>
+    </div>
 
     <!-- ページ内メッセージ表示エリア (alertを使用しないルール) -->
     <div id="inline-alert" class="inline-alert hidden">
@@ -392,7 +410,7 @@
   </div>
 
   <!-- Custom JavaScript -->
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=17"></script>
 </body>
 
 </html>

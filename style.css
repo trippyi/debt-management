@@ -147,6 +147,63 @@ body {
 }
 
 /* ==========================================================================
+   M3 Segmented Button (通常・パソコン・統合ビュー切り替え)
+   ========================================================================== */
+
+.view-switch-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 20px;
+}
+
+.m3-segmented-group {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 20px;
+  overflow: hidden;
+  background-color: var(--md-sys-color-surface);
+}
+
+.m3-segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 18px;
+  border: none;
+  border-right: 1px solid var(--md-sys-color-outline-variant);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.m3-segmented-btn:last-child {
+  border-right: none;
+}
+
+.m3-segmented-btn:hover {
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.m3-segmented-btn.active {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 600;
+}
+
+.m3-segmented-btn .seg-icon {
+  font-size: 18px;
+}
+
+/* ==========================================================================
    M3 Banner / Inline Message
    ========================================================================== */
 
@@ -1271,6 +1328,20 @@ body {
   .header-actions {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .view-switch-bar {
+    margin-bottom: 16px;
+  }
+
+  .m3-segmented-group {
+    width: 100%;
+  }
+
+  .m3-segmented-btn {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 0.8125rem;
   }
 
   /* サマリー全体を2×2グリッドに配置し、中央の十字仕切り線でエリア分け */
