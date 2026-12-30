@@ -49,6 +49,29 @@
   /* M3 イージング */
   --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
   --md-sys-motion-duration-short: 150ms;
+
+  /* 流体タイポグラフィトークン (表示サイズに応じた文字サイズ最適化) */
+  --fs-page-title: clamp(1.25rem, 1.08rem + 0.65vw, 1.625rem);
+  --fs-section-title: clamp(0.875rem, 0.82rem + 0.22vw, 1rem);
+  --fs-kpi-main: clamp(1.125rem, 0.96rem + 0.6vw, 1.5rem);
+  --fs-kpi-tier: clamp(0.9375rem, 0.84rem + 0.36vw, 1.125rem);
+  --fs-kpi-sub-val: clamp(0.75rem, 0.68rem + 0.28vw, 0.9375rem);
+  --fs-kpi-label: clamp(0.6875rem, 0.63rem + 0.2vw, 0.8125rem);
+  --fs-kpi-detail: clamp(0.625rem, 0.59rem + 0.14vw, 0.75rem);
+  --fs-exemption: clamp(0.625rem, 0.54rem + 0.25vw, 0.75rem);
+  --fs-disclaimer: clamp(0.5625rem, 0.5rem + 0.2vw, 0.6875rem);
+  --fs-badge: clamp(0.625rem, 0.59rem + 0.14vw, 0.75rem);
+  --fs-body: clamp(0.8125rem, 0.78rem + 0.14vw, 0.875rem);
+  --fs-table: clamp(0.78125rem, 0.75rem + 0.12vw, 0.875rem);
+  --fs-caption: clamp(0.6875rem, 0.66rem + 0.12vw, 0.75rem);
+  --fs-modal-title: clamp(1.125rem, 1.02rem + 0.35vw, 1.375rem);
+  --fs-modal-hero: clamp(1.625rem, 1.38rem + 0.85vw, 2.125rem);
+  --fs-modal-val: clamp(1.1875rem, 1.05rem + 0.45vw, 1.5rem);
+  --fs-modal-item: clamp(0.9375rem, 0.86rem + 0.28vw, 1.125rem);
+  --fs-modal-label: clamp(0.75rem, 0.71rem + 0.16vw, 0.875rem);
+  --fs-icon-sm: clamp(14px, 13px + 0.2vw, 16px);
+  --fs-icon-md: clamp(17px, 16px + 0.2vw, 19px);
+  --fs-icon-lg: clamp(22px, 20px + 0.35vw, 26px);
 }
 
 /* リセット */
@@ -92,7 +115,7 @@ body {
 }
 
 .header-branding h1 {
-  font-size: 1.5rem;
+  font-size: var(--fs-page-title);
   font-weight: 500;
   letter-spacing: -0.01em;
   color: var(--md-sys-color-on-surface);
@@ -109,7 +132,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8125rem;
+  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -132,7 +155,7 @@ body {
   padding: 6px 14px;
   border-radius: 20px;
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   cursor: pointer;
   transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
@@ -143,7 +166,7 @@ body {
 }
 
 .btn-refresh .material-symbols-outlined {
-  font-size: 18px;
+  font-size: var(--fs-icon-md);
 }
 
 /* ==========================================================================
@@ -177,7 +200,7 @@ body {
   background-color: transparent;
   color: var(--md-sys-color-on-surface);
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -200,7 +223,7 @@ body {
 }
 
 .m3-segmented-btn .seg-icon {
-  font-size: 18px;
+  font-size: var(--fs-icon-md);
 }
 
 /* ==========================================================================
@@ -215,7 +238,7 @@ body {
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
   padding: 8px 14px;
   margin-bottom: 18px;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
 }
 
 .inline-alert.hidden {
@@ -314,7 +337,7 @@ body {
 }
 
 .card-label {
-  font-size: 0.75rem;
+  font-size: var(--fs-kpi-label);
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
   letter-spacing: 0.01em;
@@ -325,8 +348,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: var(--fs-badge);
+  font-weight: 600;
   color: var(--md-sys-color-secondary);
   background-color: var(--md-sys-color-surface-container-high);
   padding: 2px 8px;
@@ -336,7 +359,7 @@ body {
 
 /* メイン数値表示 */
 .card-main-val {
-  font-size: 1.375rem;
+  font-size: var(--fs-kpi-main);
   font-weight: 700;
   color: var(--md-sys-color-on-surface);
   letter-spacing: -0.02em;
@@ -354,7 +377,7 @@ body {
 
 /* 利息込みの総返済額 (括弧書き表示) */
 .total-with-interest {
-  font-size: 0.875rem;
+  font-size: var(--fs-kpi-sub-val);
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
   margin-left: 6px;
@@ -366,7 +389,7 @@ body {
 .card-sub-info {
   display: flex;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: var(--fs-caption);
   color: var(--md-sys-color-on-surface-variant);
   gap: 6px;
   min-height: 20px;
@@ -381,11 +404,12 @@ body {
   font-weight: 700;
   color: var(--md-sys-color-error);
   font-variant-numeric: tabular-nums;
-  font-size: 0.875rem;
+  font-size: var(--fs-kpi-sub-val);
 }
 
 .sub-detail-text {
-  font-size: 0.6875rem;
+  font-size: var(--fs-kpi-detail);
+  font-weight: 400;
   color: var(--md-sys-color-on-surface-variant);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -404,12 +428,13 @@ body {
 }
 
 .rate-label {
-  font-size: 0.6875rem;
+  font-size: var(--fs-kpi-detail);
+  font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .rate-value-text {
-  font-size: 0.75rem;
+  font-size: var(--fs-badge);
   font-weight: 600;
   color: var(--md-sys-color-primary);
   font-variant-numeric: tabular-nums;
@@ -436,7 +461,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.6875rem;
+  font-size: var(--fs-badge);
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 10px;
@@ -472,7 +497,7 @@ body {
 
 /* カードアイコンと期日・免除条件 */
 .card-icon {
-  font-size: 16px;
+  font-size: var(--fs-icon-sm);
   color: var(--md-sys-color-on-surface-variant);
   flex-shrink: 0;
 }
@@ -482,7 +507,7 @@ body {
 }
 
 .due-date-value {
-  font-size: 0.8125rem;
+  font-size: var(--fs-kpi-sub-val);
   font-weight: 600;
   color: var(--md-sys-color-on-surface);
   font-variant-numeric: tabular-nums;
@@ -490,7 +515,7 @@ body {
 
 /* 免除条件テキスト: 改行せず1行で表示 */
 .exemption-text-value {
-  font-size: 0.75rem;
+  font-size: var(--fs-exemption);
   font-weight: 600;
   color: var(--md-sys-color-success);
   line-height: 1.25;
@@ -524,7 +549,7 @@ body {
 }
 
 .tier-amount {
-  font-size: 1.0625rem;
+  font-size: var(--fs-kpi-tier);
   font-weight: 700;
   color: var(--md-sys-color-on-surface);
   font-variant-numeric: tabular-nums;
@@ -539,12 +564,12 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.6875rem;
+  font-size: var(--fs-caption);
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .tier-badge {
-  font-size: 0.625rem;
+  font-size: var(--fs-badge);
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 4px;
@@ -591,17 +616,18 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.75rem;
+  font-size: var(--fs-caption);
 }
 
 .tomorrow-rate-label {
   color: var(--md-sys-color-on-surface-variant);
-  font-size: 0.6875rem;
+  font-size: var(--fs-kpi-detail);
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .tomorrow-tier-val {
-  font-size: 0.9375rem;
+  font-size: var(--fs-kpi-tier);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--md-sys-color-on-surface);
@@ -627,7 +653,7 @@ body {
 
 .exemption-disclaimer {
   display: block;
-  font-size: 0.625rem;
+  font-size: var(--fs-disclaimer);
   font-weight: 500;
   color: var(--md-sys-color-error);
   margin-top: 1px;
@@ -654,7 +680,7 @@ body {
 }
 
 .section-heading {
-  font-size: 0.875rem;
+  font-size: var(--fs-section-title);
   font-weight: 500;
   color: var(--md-sys-color-on-surface);
   margin-bottom: 12px;
@@ -687,7 +713,7 @@ body {
   background: transparent;
   border: none;
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
   padding: 10px 4px 12px 4px;
@@ -738,7 +764,7 @@ body {
 }
 
 .search-input-box .material-symbols-outlined {
-  font-size: 18px;
+  font-size: var(--fs-icon-md);
   color: var(--md-sys-color-outline);
 }
 
@@ -747,7 +773,8 @@ body {
   background: transparent;
   outline: none;
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-body);
+  font-weight: 400;
   color: var(--md-sys-color-on-surface);
   width: 100%;
 }
@@ -761,7 +788,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.8125rem;
+  font-size: var(--fs-body);
   color: var(--md-sys-color-on-surface-variant);
 }
 
@@ -772,7 +799,8 @@ body {
   border-radius: 8px;
   padding: 5px 10px;
   font-family: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--fs-body);
+  font-weight: 400;
   outline: none;
   cursor: pointer;
 }
@@ -792,7 +820,7 @@ body {
 }
 
 .store-filter-header .label {
-  font-size: 0.75rem;
+  font-size: var(--fs-caption);
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -802,8 +830,8 @@ body {
   border: none;
   color: var(--md-sys-color-primary);
   font-family: inherit;
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: var(--fs-caption);
+  font-weight: 600;
   cursor: pointer;
   padding: 2px 4px;
 }
@@ -823,7 +851,8 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.8125rem;
+  font-size: var(--fs-table);
+  font-weight: 400;
   color: var(--md-sys-color-on-surface);
   cursor: pointer;
   user-select: none;
@@ -847,7 +876,7 @@ body {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: 0.8125rem;
+  font-size: var(--fs-table);
   text-align: left;
 }
 
@@ -988,7 +1017,7 @@ body {
   align-items: center;
   justify-content: center; /* 中央に固定 */
   gap: 6px;
-  font-size: 0.6875rem;
+  font-size: var(--fs-caption);
   color: var(--md-sys-color-outline);
   margin-bottom: 6px;
   text-align: center;
@@ -1000,7 +1029,7 @@ body {
 }
 
 .scroll-hint-icon {
-  font-size: 14px;
+  font-size: var(--fs-icon-sm);
 }
 
 /* テーブル内ステータス: 改行禁止 */
@@ -1008,7 +1037,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.75rem;
+  font-size: var(--fs-caption);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -1050,7 +1079,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  font-size: 0.8125rem;
+  font-size: var(--fs-table);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1073,7 +1102,7 @@ body {
 
 /* 返済期限表示セル */
 .due-date-cell {
-  font-size: 0.8125rem;
+  font-size: var(--fs-table);
   color: var(--md-sys-color-on-surface-variant);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1138,12 +1167,12 @@ body {
 }
 
 .modal-header-icon {
-  font-size: 24px;
+  font-size: var(--fs-icon-lg);
   color: var(--md-sys-color-error);
 }
 
 .modal-title {
-  font-size: 1.25rem;
+  font-size: var(--fs-modal-title);
   font-weight: 700;
   color: var(--md-sys-color-error);
   letter-spacing: -0.01em;
@@ -1179,14 +1208,14 @@ body {
 }
 
 .modal-info-label {
-  font-size: 0.8125rem;
+  font-size: var(--fs-modal-label);
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
   margin-bottom: 8px;
 }
 
 .modal-date-val {
-  font-size: 1.375rem;
+  font-size: var(--fs-modal-val);
   font-weight: 700;
   color: var(--md-sys-color-on-surface);
   font-variant-numeric: tabular-nums;
@@ -1198,7 +1227,7 @@ body {
 }
 
 .modal-amount-val {
-  font-size: 2rem;
+  font-size: var(--fs-modal-hero);
   font-weight: 700;
   color: var(--md-sys-color-error);
   font-variant-numeric: tabular-nums;
@@ -1230,7 +1259,7 @@ body {
 }
 
 .modal-tier-title {
-  font-size: 0.875rem;
+  font-size: var(--fs-modal-label);
   font-weight: 700;
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -1277,7 +1306,7 @@ body {
   border-radius: 20px;
   padding: 8px 26px;
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
@@ -1295,7 +1324,7 @@ body {
   margin-top: 24px;
   padding-top: 14px;
   border-top: 1px solid var(--md-sys-color-outline-variant);
-  font-size: 0.75rem;
+  font-size: var(--fs-caption);
   color: var(--md-sys-color-on-surface-variant);
   display: flex;
   justify-content: flex-end;
@@ -1344,7 +1373,6 @@ body {
   .m3-segmented-btn {
     flex: 1;
     padding: 8px 10px;
-    font-size: 0.8125rem;
   }
 
   /* サマリー全体を2×2グリッドに配置し、中央の十字仕切り線でエリア分け */
@@ -1384,36 +1412,17 @@ body {
     padding-top: 12px;
   }
 
-  .card-main-val {
-    font-size: 1.125rem;
-  }
-
   .total-with-interest {
-    font-size: 0.75rem;
     margin-left: 4px;
   }
 
-  .sub-detail-text {
-    font-size: 0.625rem;
-  }
-
-  /* スマホ表示時: 免除テキストを改行させずフォントサイズ縮小で1行に収める */
+  /* スマホ表示時: 免除テキストを改行させず1行に収める */
   .exemption-text-value {
-    font-size: 0.625rem;
     white-space: nowrap;
   }
 
   .exemption-disclaimer {
-    font-size: 0.5625rem;
     white-space: nowrap;
-  }
-
-  .tier-amount {
-    font-size: 0.9375rem;
-  }
-
-  .tomorrow-tier-val {
-    font-size: 0.8125rem;
   }
 
   /* チャートを1カラムに */
@@ -1462,10 +1471,6 @@ body {
     padding: 20px 18px;
   }
 
-  .modal-title {
-    font-size: 1.125rem;
-  }
-
   .modal-body-divided {
     grid-template-columns: 1fr;
     gap: 0;
@@ -1494,14 +1499,6 @@ body {
     margin-bottom: 4px;
   }
 
-  .modal-date-val {
-    font-size: 1.25rem;
-  }
-
-  .modal-amount-val {
-    font-size: 1.625rem;
-  }
-
   /* スマホ表示時のフッター余白と中央配置 */
   .main-footer {
     margin-top: 36px;
@@ -1509,7 +1506,6 @@ body {
     margin-bottom: 24px;
     justify-content: center;
     text-align: center;
-    font-size: 0.8125rem;
   }
 }
 
@@ -1574,7 +1570,7 @@ body {
 }
 
 .loader-message {
-  font-size: 0.875rem;
+  font-size: var(--fs-body);
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
   letter-spacing: 0.01em;
@@ -1592,7 +1588,7 @@ body {
 }
 
 .card-detail-chevron {
-  font-size: 16px;
+  font-size: var(--fs-icon-sm);
   color: var(--md-sys-color-outline);
   line-height: 1;
   flex-shrink: 0;
@@ -1617,7 +1613,7 @@ body {
 }
 
 .store-link-btn .store-link-chevron {
-  font-size: 16px;
+  font-size: var(--fs-icon-sm);
   color: var(--md-sys-color-outline);
   line-height: 1;
   flex-shrink: 0;
@@ -1664,14 +1660,14 @@ body {
 .modal-detail-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9375rem;
+  font-size: var(--fs-modal-item);
   table-layout: fixed;
 }
 
 .modal-detail-table th {
   text-align: left;
   padding: 10px 8px;
-  font-size: 0.8125rem;
+  font-size: var(--fs-modal-label);
   font-weight: 600;
   color: var(--md-sys-color-on-surface-variant);
   border-bottom: 1px solid var(--md-sys-color-outline-variant);
@@ -1709,7 +1705,7 @@ body {
 }
 
 .modal-detail-table td.text-right {
-  font-size: 1.25rem;
+  font-size: var(--fs-modal-item);
   font-weight: 600;
   line-height: 1.2;
 }
@@ -1723,13 +1719,13 @@ body {
   padding-bottom: 4px;
   border-top: 1px solid var(--md-sys-color-outline-variant);
   border-bottom: none;
-  font-size: 1rem;
+  font-size: var(--fs-modal-item);
   font-weight: 700;
   color: var(--md-sys-color-on-surface);
 }
 
 .modal-detail-table tfoot .modal-detail-total-row td.text-right {
-  font-size: 1.375rem;
+  font-size: var(--fs-modal-val);
   font-weight: 700;
 }
 
@@ -1738,7 +1734,7 @@ body {
 }
 
 .detail-store-name {
-  font-size: 1.0625rem;
+  font-size: var(--fs-modal-item);
   font-weight: 700;
   color: inherit;
   word-break: break-word;
@@ -1746,7 +1742,8 @@ body {
 }
 
 .detail-store-sub {
-  font-size: 0.8125rem;
+  font-size: var(--fs-modal-label);
+  font-weight: 400;
   color: var(--md-sys-color-on-surface-variant);
   margin-top: 3px;
   font-variant-numeric: tabular-nums;
@@ -1764,21 +1761,22 @@ body {
 
 .detail-exempt-tag {
   display: inline-block;
-  font-size: 0.75rem;
+  font-size: var(--fs-badge);
   color: var(--md-sys-color-success);
   margin-left: 4px;
   font-weight: 500;
 }
 
 .modal-detail-note {
-  font-size: 0.8125rem;
+  font-size: var(--fs-modal-label);
+  font-weight: 400;
   color: var(--md-sys-color-on-surface-variant);
   margin-top: 12px;
   line-height: 1.4;
 }
 
 .usage-detail-section-label {
-  font-size: 0.875rem;
+  font-size: var(--fs-modal-label);
   font-weight: 600;
   color: var(--md-sys-color-on-surface-variant);
   margin: 0 0 10px 0;
@@ -1814,12 +1812,13 @@ body {
 }
 
 .usage-interest-col .modal-info-label {
-  font-size: 0.875rem;
+  font-size: var(--fs-modal-label);
+  font-weight: 500;
   margin-bottom: 8px;
 }
 
 .usage-interest-val {
-  font-size: 2rem;
+  font-size: var(--fs-modal-hero);
   font-weight: 700;
   color: var(--md-sys-color-on-surface);
   font-variant-numeric: tabular-nums;
@@ -1827,7 +1826,8 @@ body {
 }
 
 .usage-interest-val.small {
-  font-size: 1.5rem;
+  font-size: var(--fs-modal-val);
+  font-weight: 700;
 }
 
 .usage-interest-val.highlight-due {
@@ -1841,7 +1841,6 @@ body {
   }
 
   .card-label {
-    font-size: 0.6875rem;
     white-space: nowrap;
   }
 
@@ -1849,12 +1848,7 @@ body {
     gap: 0;
   }
 
-  .card-detail-chevron {
-    font-size: 14px;
-  }
-
   .countdown-tag {
-    font-size: 0.625rem;
     padding: 2px 5px;
   }
 
@@ -1865,14 +1859,6 @@ body {
   .modal-detail-table th,
   .modal-detail-table td {
     padding: 10px 4px;
-  }
-
-  .modal-detail-table th {
-    font-size: 0.75rem;
-  }
-
-  .modal-detail-table td.text-right {
-    font-size: 1.0625rem;
   }
 
   .modal-detail-table th:first-child,
@@ -1887,44 +1873,11 @@ body {
     width: 28%;
   }
 
-  .modal-detail-table tfoot .modal-detail-total-row td {
-    font-size: 0.9375rem;
-  }
-
-  .modal-detail-table tfoot .modal-detail-total-row td.text-right {
-    font-size: 1.1875rem;
-  }
-
-  .detail-store-name {
-    font-size: 0.9375rem;
-  }
-
-  .detail-store-sub {
-    font-size: 0.75rem;
-  }
-
-  .usage-detail-section-label {
-    font-size: 0.8125rem;
-  }
-
   .usage-interest-col {
     padding: 0 14px;
   }
 
   .usage-interest-col .modal-info-label {
-    font-size: 0.75rem;
     margin-bottom: 6px;
-  }
-
-  .usage-interest-val {
-    font-size: 1.625rem;
-  }
-
-  .usage-interest-val.small {
-    font-size: 1.25rem;
-  }
-
-  .store-link-btn .store-link-chevron {
-    font-size: 15px;
   }
 }

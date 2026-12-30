@@ -1905,7 +1905,7 @@ function renderUsageTable() {
   let html = '';
   state.filteredUsageList.forEach(item => {
     // 一部返済済みの場合は返済済み額と残額を表示
-    let detailHtml = '<span style="color:var(--md-sys-color-outline); font-size:0.8125rem;">-</span>';
+    let detailHtml = '<span style="color:var(--md-sys-color-outline); font-size:var(--fs-table);">-</span>';
     if (item.status.key === 'partial') {
       detailHtml = `
         <div class="partial-amount-info">
@@ -1915,7 +1915,7 @@ function renderUsageTable() {
         </div>
       `;
     } else if (item.status.key === 'paid') {
-      detailHtml = `<span style="color:var(--md-sys-color-success); font-weight:500; font-size:0.8125rem;">完済</span>`;
+      detailHtml = `<span style="color:var(--md-sys-color-success); font-weight:500; font-size:var(--fs-table);">完済</span>`;
     }
 
     // 返済期限セルのスタイル判定（未完済かつ期日あり）
