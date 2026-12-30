@@ -650,6 +650,7 @@ body {
 .chart-block {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .section-heading {
@@ -661,6 +662,8 @@ body {
 
 .chart-body {
   height: 220px;
+  width: 100%;
+  min-width: 0;
   position: relative;
 }
 
@@ -1575,4 +1578,353 @@ body {
   font-weight: 500;
   color: var(--md-sys-color-on-surface-variant);
   letter-spacing: 0.01em;
+}
+
+/* ==========================================================================
+   利息内訳・店舗利息詳細モーダル & 店舗リンクボタン (M3 Flat Design)
+   ========================================================================== */
+
+.card-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.card-detail-chevron {
+  font-size: 16px;
+  color: var(--md-sys-color-outline);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.store-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+  transition: color var(--md-sys-motion-duration-short);
+}
+
+.store-link-btn .store-link-chevron {
+  font-size: 16px;
+  color: var(--md-sys-color-outline);
+  line-height: 1;
+  flex-shrink: 0;
+  transition: color var(--md-sys-motion-duration-short);
+}
+
+.store-link-btn:hover,
+.store-link-btn:focus-visible {
+  color: var(--md-sys-color-primary);
+  outline: none;
+}
+
+.store-link-btn:hover .store-link-chevron,
+.store-link-btn:focus-visible .store-link-chevron {
+  color: var(--md-sys-color-primary);
+}
+
+.modal-card-neutral {
+  width: min(calc(100vw - 40px), 560px);
+}
+
+.modal-header-icon.neutral-icon {
+  color: var(--md-sys-color-primary);
+}
+
+.modal-title.neutral-title {
+  color: var(--md-sys-color-on-surface);
+}
+
+.btn-modal-close.neutral-close-btn {
+  background-color: var(--md-sys-color-primary);
+}
+
+.btn-modal-close.neutral-close-btn:hover {
+  background-color: #004c78;
+}
+
+.modal-detail-table-wrap {
+  max-height: 360px;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.modal-detail-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  table-layout: fixed;
+}
+
+.modal-detail-table th {
+  text-align: left;
+  padding: 10px 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  white-space: nowrap;
+}
+
+.modal-detail-table th:first-child,
+.modal-detail-table td:first-child {
+  padding-left: 0;
+  width: 48%;
+}
+
+.modal-detail-table th:nth-child(2),
+.modal-detail-table td:nth-child(2) {
+  width: 26%;
+}
+
+.modal-detail-table th:last-child,
+.modal-detail-table td:last-child {
+  padding-right: 0;
+  width: 26%;
+}
+
+.modal-detail-table th.text-right,
+.modal-detail-table td.text-right {
+  text-align: right;
+}
+
+.modal-detail-table td {
+  padding: 14px 8px;
+  color: var(--md-sys-color-on-surface);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+.modal-detail-table td.text-right {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.modal-detail-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.modal-detail-table tfoot .modal-detail-total-row td {
+  padding-top: 16px;
+  padding-bottom: 4px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  border-bottom: none;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+}
+
+.modal-detail-table tfoot .modal-detail-total-row td.text-right {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.modal-detail-table tfoot .modal-detail-total-row td.highlight-due {
+  color: var(--md-sys-color-error);
+}
+
+.detail-store-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: inherit;
+  word-break: break-word;
+  line-height: 1.3;
+}
+
+.detail-store-sub {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-amount-overdue {
+  color: var(--md-sys-color-error);
+  font-weight: 700;
+}
+
+.detail-amount-normal {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 700;
+}
+
+.detail-exempt-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  color: var(--md-sys-color-success);
+  margin-left: 4px;
+  font-weight: 500;
+}
+
+.modal-detail-note {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 12px;
+  line-height: 1.4;
+}
+
+.usage-detail-section-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  margin: 0 0 10px 0;
+}
+
+#usage-tomorrow-section .usage-detail-section-label {
+  margin-top: 16px;
+}
+
+/* 店舗利息詳細モーダル: PC・スマホとも横並び2列を維持 */
+.usage-interest-pair-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  align-items: stretch;
+  margin-bottom: 6px;
+}
+
+.usage-interest-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 24px;
+}
+
+.usage-interest-pair-grid .usage-interest-col:first-child {
+  padding-left: 0;
+  border-right: 1px dashed var(--md-sys-color-outline-variant);
+}
+
+.usage-interest-pair-grid .usage-interest-col:last-child {
+  padding-right: 0;
+}
+
+.usage-interest-col .modal-info-label {
+  font-size: 0.875rem;
+  margin-bottom: 8px;
+}
+
+.usage-interest-val {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.usage-interest-val.small {
+  font-size: 1.5rem;
+}
+
+.usage-interest-val.highlight-due {
+  color: var(--md-sys-color-error);
+}
+
+@media (orientation: portrait),
+(max-aspect-ratio: 1/1) {
+  .card-header-row {
+    gap: 4px;
+  }
+
+  .card-label {
+    font-size: 0.6875rem;
+    white-space: nowrap;
+  }
+
+  .card-header-right {
+    gap: 0;
+  }
+
+  .card-detail-chevron {
+    font-size: 14px;
+  }
+
+  .countdown-tag {
+    font-size: 0.625rem;
+    padding: 2px 5px;
+  }
+
+  .modal-card-neutral {
+    width: calc(100vw - 24px);
+  }
+
+  .modal-detail-table th,
+  .modal-detail-table td {
+    padding: 10px 4px;
+  }
+
+  .modal-detail-table th {
+    font-size: 0.75rem;
+  }
+
+  .modal-detail-table td.text-right {
+    font-size: 1.0625rem;
+  }
+
+  .modal-detail-table th:first-child,
+  .modal-detail-table td:first-child {
+    width: 44%;
+  }
+
+  .modal-detail-table th:nth-child(2),
+  .modal-detail-table td:nth-child(2),
+  .modal-detail-table th:last-child,
+  .modal-detail-table td:last-child {
+    width: 28%;
+  }
+
+  .modal-detail-table tfoot .modal-detail-total-row td {
+    font-size: 0.9375rem;
+  }
+
+  .modal-detail-table tfoot .modal-detail-total-row td.text-right {
+    font-size: 1.1875rem;
+  }
+
+  .detail-store-name {
+    font-size: 0.9375rem;
+  }
+
+  .detail-store-sub {
+    font-size: 0.75rem;
+  }
+
+  .usage-detail-section-label {
+    font-size: 0.8125rem;
+  }
+
+  .usage-interest-col {
+    padding: 0 14px;
+  }
+
+  .usage-interest-col .modal-info-label {
+    font-size: 0.75rem;
+    margin-bottom: 6px;
+  }
+
+  .usage-interest-val {
+    font-size: 1.625rem;
+  }
+
+  .usage-interest-val.small {
+    font-size: 1.25rem;
+  }
+
+  .store-link-btn .store-link-chevron {
+    font-size: 15px;
+  }
 }

@@ -17,7 +17,7 @@
   <!-- Chart.js CDN -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- Custom CSS -->
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 
 <body>
@@ -125,7 +125,10 @@
           <div id="due-single-container">
             <div class="card-header-row">
               <span class="card-label">直近の返済期限</span>
-              <span class="countdown-tag" id="kpi-due-countdown">--</span>
+              <span class="card-header-right">
+                <span class="countdown-tag" id="kpi-due-countdown">--</span>
+                <span class="material-symbols-outlined card-detail-chevron">chevron_right</span>
+              </span>
             </div>
             <div class="card-main-val highlight-due" id="kpi-due-amount">¥0</div>
             <div class="card-sub-info date-info-row">
@@ -138,6 +141,7 @@
           <div id="due-multi-container" class="due-multi-container hidden">
             <div class="card-header-row">
               <span class="card-label">直近の返済期限</span>
+              <span class="material-symbols-outlined card-detail-chevron">chevron_right</span>
             </div>
             <!-- 上の段: 超過分 (返済額、超過日数、返済期限日) -->
             <div class="due-tier-item tier-overdue">
@@ -167,12 +171,13 @@
           </div>
         </div>
 
-        <!-- カード4: 明日の利息予定額 & 免除条件 (超過がある場合は2段表示) -->
-        <div class="m3-summary-card" id="kpi-card-tomorrow">
+        <!-- カード4: 明日の利息予定額 & 免除条件 (超過がある場合は2段表示・クリックで詳細表示) -->
+        <div class="m3-summary-card clickable-card" id="kpi-card-tomorrow" title="クリックで明日の利息内訳を表示">
           <!-- 1段表示用コンテナ (超過なし) -->
           <div id="tomorrow-single-container">
             <div class="card-header-row">
               <span class="card-label">明日の利息予定額</span>
+              <span class="material-symbols-outlined card-detail-chevron">chevron_right</span>
             </div>
             <div class="card-main-val" id="kpi-tomorrow-interest">¥0</div>
             <div class="card-sub-info exemption-info-row">
@@ -185,6 +190,7 @@
           <div id="tomorrow-multi-container" class="tomorrow-multi-container hidden">
             <div class="card-header-row">
               <span class="card-label">明日の利息予定額</span>
+              <span class="material-symbols-outlined card-detail-chevron">chevron_right</span>
             </div>
             <!-- 2段利息表示 -->
             <div class="tomorrow-tiers-box">
@@ -409,8 +415,100 @@
     </div>
   </div>
 
+  <!-- M3 明日の利息予定額 内訳ポップアップダイアログ -->
+  <div id="tomorrow-modal-overlay" class="m3-modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="tomorrow-modal-title">
+    <div class="m3-modal-card modal-card-neutral">
+      <div class="modal-header-row">
+        <div class="modal-title-group">
+          <span class="material-symbols-outlined modal-header-icon neutral-icon">trending_up</span>
+          <h2 id="tomorrow-modal-title" class="modal-title neutral-title">明日の利息予定額 内訳</h2>
+        </div>
+      </div>
+
+      <div class="modal-detail-table-wrap">
+        <table class="modal-detail-table">
+          <thead>
+            <tr>
+              <th>店舗（利用日）</th>
+              <th class="text-right">普通 (<span id="tomorrow-modal-normal-rate">20.00%</span>)</th>
+              <th class="text-right">超過 (<span id="tomorrow-modal-overdue-rate">29.40%</span>)</th>
+            </tr>
+          </thead>
+          <tbody id="tomorrow-modal-body">
+            <tr>
+              <td colspan="3" class="table-empty">明日増加予定の利息はありません</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr class="modal-detail-total-row">
+              <td>合計</td>
+              <td class="text-right" id="tomorrow-modal-normal-total">¥0</td>
+              <td class="text-right highlight-due" id="tomorrow-modal-overdue-total">¥0</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="modal-detail-note hidden" id="tomorrow-modal-note"></div>
+
+      <div class="modal-actions-row">
+        <button type="button" class="btn-modal-close neutral-close-btn" id="tomorrow-modal-close-btn">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- M3 利用明細 店舗利息詳細ポップアップダイアログ -->
+  <div id="usage-interest-modal-overlay" class="m3-modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="usage-interest-modal-title">
+    <div class="m3-modal-card modal-card-neutral">
+      <div class="modal-header-row">
+        <div class="modal-title-group">
+          <span class="material-symbols-outlined modal-header-icon neutral-icon">receipt_long</span>
+          <h2 id="usage-interest-modal-title" class="modal-title neutral-title">店舗名</h2>
+        </div>
+      </div>
+
+      <div class="usage-detail-section-label">これまでの利息累計</div>
+      <div class="usage-interest-pair-grid">
+        <div class="usage-interest-col">
+          <span class="modal-info-label">普通金利 (<span id="usage-modal-normal-rate">20.00%</span>)</span>
+          <div class="usage-interest-val" id="usage-interest-modal-normal">¥0</div>
+        </div>
+        <div class="usage-interest-col">
+          <span class="modal-info-label">超過金利 (<span id="usage-modal-overdue-rate">29.40%</span>)</span>
+          <div class="usage-interest-val" id="usage-interest-modal-overdue">¥0</div>
+        </div>
+      </div>
+
+      <div id="usage-tomorrow-section" class="hidden">
+        <div class="modal-tier-divider"></div>
+
+        <div class="usage-detail-section-label">明日の増加予定</div>
+        <div class="usage-interest-pair-grid">
+          <div class="usage-interest-col">
+            <span class="modal-info-label">普通金利</span>
+            <div class="usage-interest-val small" id="usage-interest-modal-tomorrow-normal">¥0</div>
+          </div>
+          <div class="usage-interest-col">
+            <span class="modal-info-label">超過金利</span>
+            <div class="usage-interest-val small" id="usage-interest-modal-tomorrow-overdue">¥0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-actions-row">
+        <button type="button" class="btn-modal-close neutral-close-btn" id="usage-interest-modal-close-btn">
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Custom JavaScript -->
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=23"></script>
 </body>
 
 </html>

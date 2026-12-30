@@ -61,6 +61,7 @@ function createDefaultSummary() {
     tomorrowInterest: 0,
     tomorrowNormalInterest: 0,
     tomorrowOverdueInterest: 0,
+    tomorrowDetails: [],
     isNormalInterestExempt: false,
     exemptionRemainingDays: 0,
     exemptionDays: '0',
@@ -302,6 +303,8 @@ function setupEventListeners() {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       hideDueModal();
+      hideTomorrowModal();
+      hideUsageInterestModal();
     }
   });
 
@@ -310,6 +313,61 @@ function setupEventListeners() {
   if (kpiCardDue) {
     kpiCardDue.addEventListener('click', () => {
       showDueModal();
+    });
+  }
+
+  // サマリーカード「明日の利息予定額」クリックで内訳モーダル表示
+  const kpiCardTomorrow = document.getElementById('kpi-card-tomorrow');
+  if (kpiCardTomorrow) {
+    kpiCardTomorrow.addEventListener('click', () => {
+      showTomorrowModal();
+    });
+  }
+
+  // 明日の利息内訳モーダルの閉じるボタン・背景クリック
+  const tomorrowModalCloseBtn = document.getElementById('tomorrow-modal-close-btn');
+  if (tomorrowModalCloseBtn) {
+    tomorrowModalCloseBtn.addEventListener('click', () => {
+      hideTomorrowModal();
+    });
+  }
+
+  const tomorrowModalOverlay = document.getElementById('tomorrow-modal-overlay');
+  if (tomorrowModalOverlay) {
+    tomorrowModalOverlay.addEventListener('click', (e) => {
+      if (e.target === tomorrowModalOverlay) {
+        hideTomorrowModal();
+      }
+    });
+  }
+
+  // 利用明細の店舗利息詳細モーダルの閉じるボタン・背景クリック
+  const usageInterestCloseBtn = document.getElementById('usage-interest-modal-close-btn');
+  if (usageInterestCloseBtn) {
+    usageInterestCloseBtn.addEventListener('click', () => {
+      hideUsageInterestModal();
+    });
+  }
+
+  const usageInterestOverlay = document.getElementById('usage-interest-modal-overlay');
+  if (usageInterestOverlay) {
+    usageInterestOverlay.addEventListener('click', (e) => {
+      if (e.target === usageInterestOverlay) {
+        hideUsageInterestModal();
+      }
+    });
+  }
+
+  // 利用明細テーブル内の店舗名ボタンクリックで利息詳細モーダルを表示
+  const usageTableBody = document.getElementById('usage-table-body');
+  if (usageTableBody) {
+    usageTableBody.addEventListener('click', (e) => {
+      const btn = e.target.closest('.store-link-btn');
+      if (!btn) return;
+      const usageId = btn.getAttribute('data-usage-id');
+      if (usageId) {
+        showUsageInterestModal(usageId);
+      }
     });
   }
 
@@ -476,11 +534,12 @@ function applyCurrentView() {
 
   // 統合ビュー時は明日の利息を通常分・パソコン分それぞれの計算結果から合算
   if (state.currentView === 'combined' && normalData && pcData) {
-    const normalInterest = calculateDatasetTomorrowInterest(normalData);
-    const pcInterest = calculateDatasetTomorrowInterest(pcData);
+    const normalInterest = calculateDatasetTomorrowInterest(normalData, 'normal-');
+    const pcInterest = calculateDatasetTomorrowInterest(pcData, 'pc-');
     state.summary.tomorrowNormalInterest = normalInterest.tomorrowNormalInterest + pcInterest.tomorrowNormalInterest;
     state.summary.tomorrowOverdueInterest = normalInterest.tomorrowOverdueInterest + pcInterest.tomorrowOverdueInterest;
     state.summary.tomorrowInterest = state.summary.tomorrowNormalInterest + state.summary.tomorrowOverdueInterest;
+    state.summary.tomorrowDetails = [...normalInterest.tomorrowDetails, ...pcInterest.tomorrowDetails];
     state.summary.isNormalInterestExempt = normalInterest.isNormalInterestExempt && pcInterest.isNormalInterestExempt;
     state.summary.exemptionRemainingDays = Math.min(normalInterest.exemptionRemainingDays, pcInterest.exemptionRemainingDays);
   }
@@ -575,8 +634,10 @@ function buildCombinedDataset(normalData, pcData) {
 
 /**
  * 指定データセット単体における明日の利息内訳を計算
+ * @param {object} dataset - 対象データセット
+ * @param {string} idPrefix - 統合ビュー時のID接頭辞
  */
-function calculateDatasetTomorrowInterest(dataset) {
+function calculateDatasetTomorrowInterest(dataset, idPrefix = '') {
   const savedSummary = state.summary;
   const savedUsage = state.usageList;
   const savedRepay = state.repaymentList;
@@ -587,7 +648,9 @@ function calculateDatasetTomorrowInterest(dataset) {
   };
 
   state.summary = tempSummary;
-  state.usageList = dataset.usageList;
+  state.usageList = idPrefix
+    ? dataset.usageList.map(item => ({ ...item, id: `${idPrefix}${item.id}` }))
+    : dataset.usageList;
   state.repaymentList = dataset.repaymentList;
 
   calculateNextDueDate();
@@ -596,6 +659,7 @@ function calculateDatasetTomorrowInterest(dataset) {
     tomorrowNormalInterest: state.summary.tomorrowNormalInterest,
     tomorrowOverdueInterest: state.summary.tomorrowOverdueInterest,
     tomorrowInterest: state.summary.tomorrowInterest,
+    tomorrowDetails: state.summary.tomorrowDetails || [],
     isNormalInterestExempt: state.summary.isNormalInterestExempt,
     exemptionRemainingDays: state.summary.exemptionRemainingDays
   };
@@ -740,8 +804,9 @@ function parseSingleCSV(csvText) {
 
     // 利用明細のパース
     const usageDateIdx = detailColMap.usageDate !== -1 ? detailColMap.usageDate : 0;
-    // 返済期限は各シートのE列（インデックス4）を参照
-    const dueDateIdx = 4;
+    // 返済期限はB列（ヘッダー動的取得）、利息発生日はE列（ヘッダー動的取得）を参照
+    const dueDateIdx = detailColMap.dueDate !== -1 ? detailColMap.dueDate : 1;
+    const interestStartDateIdx = detailColMap.interestStartDate !== -1 ? detailColMap.interestStartDate : 4;
     const storeIdx = detailColMap.store !== -1 ? detailColMap.store : 2;
     const amountIdx = detailColMap.amount !== -1 ? detailColMap.amount : 3;
 
@@ -749,6 +814,7 @@ function parseSingleCSV(csvText) {
       const usageDate = cols[usageDateIdx];
       const isFutureUsage = isFutureDate(usageDate);
       const dueDate = cols[dueDateIdx] && isDate(cols[dueDateIdx]) ? cols[dueDateIdx] : (cols[dueDateIdx] || '-');
+      const interestStartDate = cols[interestStartDateIdx] && isDate(cols[interestStartDateIdx]) ? cols[interestStartDateIdx] : (cols[interestStartDateIdx] || '-');
       const storeName = cols[storeIdx] || '不明';
       const usageAmount = parseNumber(cols[amountIdx]);
       
@@ -788,6 +854,7 @@ function parseSingleCSV(csvText) {
           id: `usage-${allUsageList.length}`,
           date: usageDate,
           dueDate: dueDate,
+          interestStartDate: interestStartDate,
           store: storeName,
           amount: usageAmount,
           resolvedAmount: resolved,
@@ -876,8 +943,8 @@ function parseSingleCSV(csvText) {
     }
   }
 
-  // TODAYまでに返済期限(E列)が来ている明細のみを集計したサマリー（すべてタブのパソコン分特別処理用）
-  const dueItems = usageList.filter(item => isDate(item.dueDate) && !isFutureDate(item.dueDate));
+  // TODAYまでに利息発生日(E列)が来ている明細のみを集計したサマリー（すべてタブのパソコン分特別処理用）
+  const dueItems = usageList.filter(item => isDate(item.interestStartDate) && !isFutureDate(item.interestStartDate));
   const dueSummary = {
     ...activeSummary,
     nextDue: { ...activeSummary.nextDue }
@@ -932,6 +999,7 @@ function calculateNextDueDate() {
     state.summary.tomorrowInterest = 0;
     state.summary.tomorrowNormalInterest = 0;
     state.summary.tomorrowOverdueInterest = 0;
+    state.summary.tomorrowDetails = [];
     state.summary.isNormalInterestExempt = false;
     state.summary.exemptionRemainingDays = 0;
     return;
@@ -1175,46 +1243,69 @@ function calculateTomorrowInterestBreakdown(itemsWithDiff) {
   // ② 明日通常利息が発生する未納明細: 返済期限が明日以降 (diffDays > 0)
   const tomorrowUpcomingItems = itemsWithDiff.filter(item => item.diffDays > 0);
 
-  // 超過対象の元金残高合計
-  const overduePrincipalTotal = tomorrowOverdueItems.reduce((sum, item) => {
-    const p = item.amount - (item.resolvedAmount || 0);
-    return sum + (p > 0 ? p : 0);
-  }, 0);
-
-  // 超過利息の計算 (免除ルールを一切受け付けず確実に計算)
-  if (overduePrincipalTotal > 0) {
-    const overduePerDay = Math.round((overduePrincipalTotal * overdueRateNum) / 365);
-    state.summary.tomorrowOverdueInterest = overduePerDay > 0 ? overduePerDay : 1;
-  } else {
-    state.summary.tomorrowOverdueInterest = 0;
-  }
-
   // 直近n日以内の入金による利息免除判定
   const exemptionStatus = getExemptionStatus();
   state.summary.isNormalInterestExempt = exemptionStatus.isExempt;
   state.summary.exemptionRemainingDays = exemptionStatus.remainingDays;
 
-  // 通常利息の計算
-  if (exemptionStatus.isExempt) {
-    // 直近n日以内に入金がある場合、通常利息は免除 (0円)
-    state.summary.tomorrowNormalInterest = 0;
-  } else {
-    // 免除期間外の場合: 返済期限前の明細のうち利息発生日を過ぎているものから通常利息を算出
-    const normalPrincipalTotal = tomorrowUpcomingItems.reduce((sum, item) => {
-      if (item.interestStartDate && isDate(item.interestStartDate)) {
-        const parts = item.interestStartDate.split(/[\/\-]/);
-        const startDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        if (today.getTime() < startDate.getTime()) {
-          return sum;
-        }
-      }
-      const p = item.amount - (item.resolvedAmount || 0);
-      return sum + (p > 0 ? p : 0);
-    }, 0);
+  const tomorrowDetails = [];
 
-    const normalPerDay = Math.round((normalPrincipalTotal * normalRateNum) / 365);
-    state.summary.tomorrowNormalInterest = normalPerDay;
-  }
+  // 超過利息の計算（スプレッドシートJ2と同じく明細ごとに四捨五入して合算、免除ルール対象外）
+  let overdueTotal = 0;
+  tomorrowOverdueItems.forEach(item => {
+    const p = item.amount - (item.resolvedAmount || 0);
+    if (p <= 0) return;
+    const overdueAmt = Math.round((p * overdueRateNum) / 365);
+    overdueTotal += overdueAmt;
+    tomorrowDetails.push({
+      id: item.id,
+      date: item.date,
+      store: item.store,
+      dueDate: item.dueDate,
+      interestStartDate: item.interestStartDate,
+      principal: p,
+      normalInterest: 0,
+      overdueInterest: overdueAmt,
+      isNormalExempt: false
+    });
+  });
+  state.summary.tomorrowOverdueInterest = overdueTotal;
+
+  // 通常利息の計算（返済期限前の明細のうち利息発生日を過ぎているものから明細ごとに四捨五入して合算）
+  let normalTotal = 0;
+  tomorrowUpcomingItems.forEach(item => {
+    if (item.interestStartDate && isDate(item.interestStartDate)) {
+      const parts = item.interestStartDate.split(/[\/\-]/);
+      const startDate = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      if (today.getTime() < startDate.getTime()) {
+        return;
+      }
+    }
+    const p = item.amount - (item.resolvedAmount || 0);
+    if (p <= 0) return;
+    const normalAmt = exemptionStatus.isExempt ? 0 : Math.round((p * normalRateNum) / 365);
+    normalTotal += normalAmt;
+    tomorrowDetails.push({
+      id: item.id,
+      date: item.date,
+      store: item.store,
+      dueDate: item.dueDate,
+      interestStartDate: item.interestStartDate,
+      principal: p,
+      normalInterest: normalAmt,
+      overdueInterest: 0,
+      isNormalExempt: exemptionStatus.isExempt
+    });
+  });
+  state.summary.tomorrowNormalInterest = normalTotal;
+
+  // 増加予定額が大きい順・利用日が古い順に整理
+  tomorrowDetails.sort((a, b) => {
+    const totalDiff = (b.overdueInterest + b.normalInterest) - (a.overdueInterest + a.normalInterest);
+    if (totalDiff !== 0) return totalDiff;
+    return new Date(a.date) - new Date(b.date);
+  });
+  state.summary.tomorrowDetails = tomorrowDetails;
 
   // 明日の合計利息予定額
   state.summary.tomorrowInterest = state.summary.tomorrowNormalInterest + state.summary.tomorrowOverdueInterest;
@@ -1303,6 +1394,157 @@ function hideDueModal() {
   const modalOverlay = document.getElementById('due-modal-overlay');
   if (modalOverlay) {
     modalOverlay.classList.add('hidden');
+  }
+}
+
+/**
+ * 明日の利息予定額の内訳ポップアップを表示
+ */
+function showTomorrowModal() {
+  const overlay = document.getElementById('tomorrow-modal-overlay');
+  const body = document.getElementById('tomorrow-modal-body');
+  if (!overlay || !body) return;
+
+  const {
+    tomorrowNormalInterest,
+    tomorrowOverdueInterest,
+    tomorrowDetails,
+    normalInterestRate,
+    overdueInterestRate,
+    isNormalInterestExempt,
+    exemptionDays,
+    exemptionAmount
+  } = state.summary;
+
+  const normalRateEl = document.getElementById('tomorrow-modal-normal-rate');
+  const overdueRateEl = document.getElementById('tomorrow-modal-overdue-rate');
+  const normalTotalEl = document.getElementById('tomorrow-modal-normal-total');
+  const overdueTotalEl = document.getElementById('tomorrow-modal-overdue-total');
+  const noteEl = document.getElementById('tomorrow-modal-note');
+
+  if (normalRateEl) normalRateEl.textContent = normalInterestRate || '20.00%';
+  if (overdueRateEl) overdueRateEl.textContent = overdueInterestRate || '29.40%';
+  if (normalTotalEl) normalTotalEl.textContent = `¥${tomorrowNormalInterest.toLocaleString()}`;
+  if (overdueTotalEl) {
+    overdueTotalEl.textContent = `¥${tomorrowOverdueInterest.toLocaleString()}`;
+    overdueTotalEl.classList.toggle('highlight-due', tomorrowOverdueInterest > 0);
+  }
+
+  // 普通・超過ともに0円の明細は除外して表示
+  const details = (tomorrowDetails || []).filter(
+    item => item.normalInterest > 0 || item.overdueInterest > 0
+  );
+
+  if (details.length === 0) {
+    body.innerHTML = `
+      <tr>
+        <td colspan="3" class="table-empty">明日増加予定の利息はありません</td>
+      </tr>
+    `;
+  } else {
+    body.innerHTML = details.map(item => {
+      const normalClass = item.normalInterest > 0 ? 'detail-amount-normal' : '';
+      const overdueClass = item.overdueInterest > 0 ? 'detail-amount-overdue' : '';
+      const exemptTag = item.isNormalExempt ? '<span class="detail-exempt-tag">免除</span>' : '';
+      return `
+        <tr>
+          <td>
+            <div class="detail-store-name">${escapeHTML(item.store)}</div>
+            <div class="detail-store-sub">${escapeHTML(item.date)} / 残元金 ¥${item.principal.toLocaleString()}</div>
+          </td>
+          <td class="text-right ${normalClass}">¥${item.normalInterest.toLocaleString()}${exemptTag}</td>
+          <td class="text-right ${overdueClass}">¥${item.overdueInterest.toLocaleString()}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  if (noteEl) {
+    if (isNormalInterestExempt) {
+      const formattedAmount = exemptionAmount > 0 ? `¥${exemptionAmount.toLocaleString()}` : '¥2,000';
+      noteEl.textContent = `※直近${exemptionDays}日以内に${formattedAmount}以上の返済があるため通常金利は免除中（超過金利は免除対象外）。`;
+      noteEl.classList.remove('hidden');
+    } else {
+      noteEl.textContent = '';
+      noteEl.classList.add('hidden');
+    }
+  }
+
+  overlay.classList.remove('hidden');
+}
+
+/**
+ * 明日の利息予定額の内訳ポップアップを閉じる
+ */
+function hideTomorrowModal() {
+  const overlay = document.getElementById('tomorrow-modal-overlay');
+  if (overlay) {
+    overlay.classList.add('hidden');
+  }
+}
+
+/**
+ * 利用明細の店舗クリック時に利息詳細ポップアップを表示
+ * @param {string} usageId - 対象明細のID
+ */
+function showUsageInterestModal(usageId) {
+  const overlay = document.getElementById('usage-interest-modal-overlay');
+  if (!overlay) return;
+
+  const item = state.tableUsageList.find(entry => entry.id === usageId);
+  if (!item) return;
+
+  const titleEl = document.getElementById('usage-interest-modal-title');
+  const normalRateEl = document.getElementById('usage-modal-normal-rate');
+  const overdueRateEl = document.getElementById('usage-modal-overdue-rate');
+  const normalEl = document.getElementById('usage-interest-modal-normal');
+  const overdueEl = document.getElementById('usage-interest-modal-overdue');
+  const tomorrowNormalEl = document.getElementById('usage-interest-modal-tomorrow-normal');
+  const tomorrowOverdueEl = document.getElementById('usage-interest-modal-tomorrow-overdue');
+
+  if (titleEl) titleEl.textContent = item.store;
+  if (normalRateEl) normalRateEl.textContent = state.summary.normalInterestRate || '20.00%';
+  if (overdueRateEl) overdueRateEl.textContent = state.summary.overdueInterestRate || '29.40%';
+
+  if (normalEl) normalEl.textContent = `¥${(item.interest || 0).toLocaleString()}`;
+  if (overdueEl) {
+    const overdueVal = item.overdueInterest || 0;
+    overdueEl.textContent = `¥${overdueVal.toLocaleString()}`;
+    overdueEl.classList.toggle('highlight-due', overdueVal > 0);
+  }
+
+  const tomorrowSectionEl = document.getElementById('usage-tomorrow-section');
+  const tomorrowEntry = (state.summary.tomorrowDetails || []).find(d => d.id === item.id);
+  const tNormal = tomorrowEntry ? tomorrowEntry.normalInterest : 0;
+  const tOverdue = tomorrowEntry ? tomorrowEntry.overdueInterest : 0;
+  const hasTomorrowIncrease = tNormal > 0 || tOverdue > 0;
+
+  // 明日増加する金利がない場合はセクションごと非表示
+  if (tomorrowSectionEl) {
+    tomorrowSectionEl.classList.toggle('hidden', !hasTomorrowIncrease);
+  }
+
+  if (hasTomorrowIncrease) {
+    const exemptText = tomorrowEntry && tomorrowEntry.isNormalExempt ? ' (免除中)' : '';
+    if (tomorrowNormalEl) {
+      tomorrowNormalEl.textContent = `¥${tNormal.toLocaleString()}${exemptText}`;
+    }
+    if (tomorrowOverdueEl) {
+      tomorrowOverdueEl.textContent = `¥${tOverdue.toLocaleString()}`;
+      tomorrowOverdueEl.classList.toggle('highlight-due', tOverdue > 0);
+    }
+  }
+
+  overlay.classList.remove('hidden');
+}
+
+/**
+ * 利用明細の店舗利息詳細ポップアップを閉じる
+ */
+function hideUsageInterestModal() {
+  const overlay = document.getElementById('usage-interest-modal-overlay');
+  if (overlay) {
+    overlay.classList.add('hidden');
   }
 }
 
@@ -1683,7 +1925,12 @@ function renderUsageTable() {
     html += `
       <tr>
         <td>${item.date}</td>
-        <td style="font-weight:500;">${escapeHTML(item.store)}</td>
+        <td>
+          <button type="button" class="store-link-btn" data-usage-id="${escapeHTML(item.id)}">
+            <span>${escapeHTML(item.store)}</span>
+            <span class="material-symbols-outlined store-link-chevron">chevron_right</span>
+          </button>
+        </td>
         <td class="text-right" style="font-weight:500;">
           ¥${item.amount.toLocaleString()}
         </td>
